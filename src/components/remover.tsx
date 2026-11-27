@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowCounterClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
+import { useEffect } from 'react';
 import { BulkView } from '@/components/bulk-view';
 import { CompareViewer } from '@/components/compare-viewer';
 import { LoupeHero } from '@/components/loupe-hero';
@@ -10,6 +11,7 @@ import { UploadCard } from '@/components/upload-card';
 import { cutoutName, useBulkRemove } from '@/hooks/use-bulk-remove';
 import { useRemove } from '@/hooks/use-remove';
 import { useWindowFiles } from '@/hooks/use-window-files';
+import { warmUp } from '@/lib/removal-job';
 
 export function Remover() {
   const { state, start, reset, fail } = useRemove();
@@ -22,6 +24,9 @@ export function Remover() {
     bulk.start(files);
   };
   const dragging = useWindowFiles(onFiles, acceptsFiles);
+  useEffect(() => {
+    if (dragging) void warmUp();
+  }, [dragging]);
 
   return (
     <main id="main" aria-label="Remove a background" className="gutter screen">
@@ -35,7 +40,7 @@ export function Remover() {
               <br />
               from any image
             </h1>
-            <div className="flex flex-wrap items-end gap-4">
+            <div className="flex flex-wrap items-end gap-4" onPointerEnter={warmUp} onFocus={warmUp}>
               <SampleRow onFile={start} onError={() => fail('sample')} />
               <UploadCard error={state.status === 'error' ? state.message : null} onFiles={onFiles} />
             </div>

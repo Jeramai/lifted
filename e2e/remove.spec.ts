@@ -28,6 +28,25 @@ test('removes the background of a sample and offers a transparent PNG', async ({
   await expectFitsScreen(page);
 });
 
+test('releases an idle model and loads it again from the cache', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'The model download runs once per suite');
+  test.setTimeout(240_000);
+  await page.clock.install();
+  await gotoIsolated(page, '/');
+  const samples = page.getByRole('group', { name: 'Samples' }).getByRole('button');
+  const download = page.getByRole('link', { name: 'Download PNG' });
+  await samples.nth(1).click();
+  await expect(download).toHaveAttribute('download', 'dog-cutout.png', { timeout: 220_000 });
+  expect(page.workers().length).toBeGreaterThan(0);
+
+  await page.clock.fastForward('01:01');
+  await expect.poll(() => page.workers().length).toBe(0);
+
+  await page.getByRole('button', { name: 'New image' }).click();
+  await samples.nth(2).click();
+  await expect(download).toHaveAttribute('download', 'chair-cutout.png', { timeout: 60_000 });
+});
+
 test('rejects a file that is not an image', async ({ page }) => {
   await gotoIsolated(page, '/');
   await page.getByLabel('Upload image').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });

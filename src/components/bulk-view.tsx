@@ -31,14 +31,9 @@ const thumbId = (id: number) => `bulk-thumb-${id}`;
 const waiting = (status: BulkItem['status']) => (status === 'working' ? 'queued' : status);
 
 function Thumb({ item, onOpen }: { item: BulkItem; onOpen: () => void }) {
-  const image = (
-    <Image
-      src={item.result?.url ?? item.previewUrl}
-      alt=""
-      fill
-      unoptimized
-      className={item.result ? 'object-contain' : 'tracing object-contain'}
-    />
+  const src = item.result?.thumbUrl ?? item.thumbUrl;
+  const image = src && (
+    <Image src={src} alt="" fill unoptimized className={item.result ? 'object-contain' : 'tracing object-contain'} />
   );
   if (item.result) {
     return (

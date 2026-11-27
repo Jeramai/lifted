@@ -1,4 +1,5 @@
 import { ACCEPTED_TYPES, MAX_UPLOAD_BYTES, type Stage, type WorkerEvent, type WorkerRequest } from '@/lib/formats';
+import { hasFastGpu } from '@/lib/gpu';
 
 // The first run downloads the model, so only a job whose progress stops is ended.
 const STALL_TIMEOUT_MS = 90_000;
@@ -31,6 +32,14 @@ export function poolSize() {
 
 // The primary worker serves both flows and stays loaded between them.
 let shared: Worker | null = null;
+// A loaded model holds 600 to 750 MB; loading it again from the cache costs about half a second.
+const IDLE_MS = 60_000;
+let idleTimer = 0;
+
+function idleSoon() {
+  clearTimeout(idleTimer);
+  idleTimer = window.setTimeout(dropWorker, IDLE_MS);
+}
 
 export function sharedWorker() {
   shared ??= newWorker();
@@ -39,15 +48,35 @@ export function sharedWorker() {
 
 export const workerStarted = () => shared !== null;
 
+let gpu: Promise<boolean> | null = null;
+export function fastGpu() {
+  gpu ??= hasFastGpu();
+  return gpu;
+}
+
+// A CPU page that is not isolated yet waits, so the isolation reload can still run first.
+export async function warmUp() {
+  if (shared || !(crossOriginIsolated || (await fastGpu()))) return;
+  const request: WorkerRequest = { warm: true };
+  sharedWorker().postMessage(request);
+  idleSoon();
+}
+
 export function dropWorker() {
+  clearTimeout(idleTimer);
   shared?.terminate();
   shared = null;
 }
 
 export function runJob(worker: Worker, file: File, onProgress: (progress: Progress) => void): Promise<JobResult> {
+  const primary = worker === shared;
+  if (primary) clearTimeout(idleTimer);
   return new Promise((resolve, reject) => {
     let timer = setTimeout(() => reject(new JobError('timeout')), STALL_TIMEOUT_MS);
-    const settle = () => clearTimeout(timer);
+    const settle = () => {
+      clearTimeout(timer);
+      if (primary && worker === shared) idleSoon();
+    };
 
     worker.onerror = () => {
       settle();

@@ -1,5 +1,6 @@
 import { AutoConfig, AutoModel, AutoProcessor, env, RawImage, type PreTrainedModel, type Processor } from '@huggingface/transformers';
 import type { WorkerEvent, WorkerRequest } from '@/lib/formats';
+import { hasFastGpu } from '@/lib/gpu';
 
 const MODEL = 'briaai/RMBG-1.4';
 env.allowLocalModels = false;
@@ -24,20 +25,14 @@ const PREPROCESSOR = {
   size: { width: 1024, height: 1024 },
 };
 
-type Gpu = { requestAdapter(): Promise<{ features: Set<string> } | null> };
 type Remover = { model: PreTrainedModel; processor: Processor };
-
-async function hasFastGpu() {
-  const gpu = (navigator as Navigator & { gpu?: Gpu }).gpu;
-  const adapter = await gpu?.requestAdapter().catch(() => null);
-  return adapter?.features.has('shader-f16') ?? false;
-}
 
 function post(event: WorkerEvent, transfer: Transferable[] = []) {
   self.postMessage(event, { transfer });
 }
 
 const files = new Map<string, { loaded: number; total: number }>();
+let downloaded = 0;
 
 function onProgress(info: { status: string; file?: string; loaded?: number; total?: number }) {
   if (info.status !== 'progress' || !info.file || !info.total) return;
@@ -48,7 +43,8 @@ function onProgress(info: { status: string; file?: string; loaded?: number; tota
     loaded += file.loaded;
     total += file.total;
   }
-  post({ type: 'progress', stage: 'download', percent: Math.round((loaded / total) * 100) });
+  downloaded = Math.round((loaded / total) * 100);
+  post({ type: 'progress', stage: 'download', percent: downloaded });
 }
 
 async function loadModel() {
@@ -75,14 +71,31 @@ async function load(): Promise<Remover> {
 }
 
 let remover: Promise<Remover> | null = null;
+let ready = false;
 
-self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
-  try {
-    remover ??= load();
-    const { model, processor } = await remover.catch((error) => {
+function loaded() {
+  remover ??= load().then(
+    (value) => {
+      ready = true;
+      return value;
+    },
+    (error) => {
       remover = null;
       throw error;
-    });
+    },
+  );
+  return remover;
+}
+
+self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
+  if (!('bytes' in data)) {
+    loaded().catch(() => {});
+    return;
+  }
+  try {
+    // A job that arrives during a warm-up load picks up its progress from here.
+    if (!ready) post({ type: 'progress', stage: 'download', percent: downloaded });
+    const { model, processor } = await loaded();
     const image = await RawImage.fromBlob(new Blob([data.bytes], { type: data.type })).catch(() => {
       throw new Error('unsupported_image');
     });

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@/lib/messages';
 import { dropWorker, fileProblem, jobErrorCode, newWorker, poolSize, runJob, sharedWorker } from '@/lib/removal-job';
+import { thumbnail } from '@/lib/thumbnail';
 import { uniqueNames, zip } from '@/lib/zip';
 
 export const MAX_BULK_FILES = 100;
@@ -13,8 +14,9 @@ export type BulkItem = {
   id: number;
   file: File;
   previewUrl: string;
+  thumbUrl: string | null;
   status: 'queued' | 'working' | 'done' | 'error';
-  result: { png: Blob; url: string; width: number; height: number } | null;
+  result: { png: Blob; url: string; thumbUrl: string; width: number; height: number } | null;
   error: string | null;
   retryable: boolean;
 };
@@ -27,7 +29,11 @@ export const cutoutName = (name: string) => `${name.replace(/\.[^./\\]*$/, '') |
 function revoke(items: BulkItem[]) {
   for (const item of items) {
     URL.revokeObjectURL(item.previewUrl);
-    if (item.result) URL.revokeObjectURL(item.result.url);
+    if (item.thumbUrl) URL.revokeObjectURL(item.thumbUrl);
+    if (item.result) {
+      URL.revokeObjectURL(item.result.url);
+      URL.revokeObjectURL(item.result.thumbUrl);
+    }
   }
 }
 
@@ -83,8 +89,14 @@ export function useBulkRemove() {
           const result = await runJob(worker(), file, ({ stage, percent }) => {
             if (current() && !run.warm && !extra && stage === 'download') setLoading(percent ?? 0);
           });
-          if (!current()) return;
-          patch(jobId, { status: 'done', result: { ...result, url: URL.createObjectURL(result.png) } });
+          const url = URL.createObjectURL(result.png);
+          const thumbUrl = await thumbnail(result.png).catch(() => url);
+          if (!current()) {
+            URL.revokeObjectURL(url);
+            URL.revokeObjectURL(thumbUrl);
+            return;
+          }
+          patch(jobId, { status: 'done', result: { ...result, url, thumbUrl } });
           if (!run.warm) {
             run.warm = true;
             setLoading(null);
@@ -108,6 +120,18 @@ export function useBulkRemove() {
     [patch],
   );
 
+  // One at a time: each decode holds a full photo for a moment.
+  const thumbs = useCallback(
+    async (run: Run) => {
+      for (const { id, file, previewUrl } of itemsRef.current) {
+        const url = await thumbnail(file).catch(() => previewUrl);
+        if (runRef.current !== run) return URL.revokeObjectURL(url);
+        patch(id, { thumbUrl: url });
+      }
+    },
+    [patch],
+  );
+
   const reset = useCallback(() => {
     stop();
     revoke(itemsRef.current);
@@ -126,6 +150,7 @@ export function useBulkRemove() {
           id,
           file,
           previewUrl: URL.createObjectURL(file),
+          thumbUrl: null,
           status: problem ? 'error' : 'queued',
           result: null,
           error: problem && errorMessage(problem),
@@ -137,8 +162,9 @@ export function useBulkRemove() {
       const run: Run = { pending, runners: 0, warm: false, primaryBusy: false, extras: new Set() };
       runRef.current = run;
       void runner(run, false);
+      void thumbs(run);
     },
-    [reset, runner],
+    [reset, runner, thumbs],
   );
 
   const retry = useCallback(
