@@ -267,6 +267,20 @@ p {
   line-height: 1.25rem;
 }
 
+.btn-outline {
+  border: 1px solid var(--line);
+  background: var(--bg);
+
+  &:hover {
+    border-color: var(--fg);
+  }
+
+  &:disabled {
+    color: var(--muted);
+    cursor: default;
+  }
+}
+
 .btn-ghost {
   color: var(--muted);
 
@@ -297,6 +311,71 @@ p {
     &:hover {
       translate: 0 -4px;
     }
+  }
+}
+
+.bulk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  align-content: start;
+  gap: 24px 16px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.bulk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.bulk-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--subtle);
+  color: var(--danger);
+
+  & img {
+    padding: 12px;
+    transition: opacity 300ms var(--ease-fluid);
+  }
+
+  & progress.bar {
+    position: absolute;
+    inset-inline: 12px;
+    inset-block-end: 12px;
+    inline-size: auto;
+  }
+
+  & svg {
+    position: relative;
+  }
+
+  &:is(button) {
+    cursor: zoom-in;
+    outline: 2px solid transparent;
+    outline-offset: -2px;
+    transition: outline-color 300ms var(--ease-fluid);
+
+    &:hover {
+      outline-color: var(--line);
+    }
+  }
+
+  [data-status="queued"] > & img {
+    opacity: 0.3;
+  }
+
+  [data-status="error"] > & img {
+    display: none;
   }
 }
 
@@ -464,6 +543,12 @@ progress.bar::-moz-progress-bar {
 
 .original-layer {
   clip-path: inset(0 calc(100% - var(--pos)) 0 0);
+}
+
+.image-nav {
+  right: auto;
+  left: 12px;
+  align-items: center;
 }
 
 .result-layer {

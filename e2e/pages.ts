@@ -7,7 +7,14 @@ export function sitemapPaths() {
   return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => new URL(url).pathname);
 }
 
+// The service worker reloads a first visit once to make the page cross-origin isolated.
+export async function gotoIsolated(page: Page, path: string) {
+  await page.goto(path);
+  await page.waitForFunction(() => crossOriginIsolated, null, { timeout: 15_000 });
+}
+
 export async function expectAccessible(page: Page) {
+  await page.waitForFunction(() => document.getAnimations().every((animation) => !(animation instanceof CSSTransition)));
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();

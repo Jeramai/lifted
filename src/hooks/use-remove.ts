@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Stage } from '@/lib/formats';
 import { errorMessage } from '@/lib/messages';
-import { createWorker, fileProblem, jobErrorCode, runJob } from '@/lib/removal-job';
+import { dropWorker, fileProblem, jobErrorCode, runJob, sharedWorker } from '@/lib/removal-job';
 
 export type RemoveState =
   | { status: 'idle' }
@@ -19,7 +19,6 @@ function revoke(state: RemoveState) {
 export function useRemove() {
   const [state, setState] = useState<RemoveState>({ status: 'idle' });
   const stateRef = useRef(state);
-  const workerRef = useRef<Worker | null>(null);
   const jobRef = useRef<object | null>(null);
 
   const update = useCallback((next: RemoveState) => {
@@ -32,8 +31,7 @@ export function useRemove() {
   const stop = useCallback(() => {
     if (!jobRef.current) return;
     jobRef.current = null;
-    workerRef.current?.terminate();
-    workerRef.current = null;
+    dropWorker();
   }, []);
 
   const reset = useCallback(() => {
@@ -60,10 +58,9 @@ export function useRemove() {
       const job = {};
       jobRef.current = job;
       const current = () => jobRef.current === job;
-      workerRef.current ??= createWorker();
 
       try {
-        const result = await runJob(workerRef.current, file, ({ stage, percent }) => {
+        const result = await runJob(sharedWorker(), file, ({ stage, percent }) => {
           const working = stateRef.current;
           if (!current() || working.status !== 'working') return;
           stateRef.current = { ...working, stage, percent };
@@ -92,7 +89,6 @@ export function useRemove() {
   useEffect(
     () => () => {
       stop();
-      workerRef.current?.terminate();
       revoke(stateRef.current);
     },
     [stop],

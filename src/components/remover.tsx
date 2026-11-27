@@ -1,20 +1,26 @@
 'use client';
 
 import { ArrowCounterClockwiseIcon, DownloadSimpleIcon } from '@phosphor-icons/react';
+import { BulkView } from '@/components/bulk-view';
 import { CompareViewer } from '@/components/compare-viewer';
 import { LoupeHero } from '@/components/loupe-hero';
 import { ProgressCard } from '@/components/progress-card';
 import { SampleRow } from '@/components/sample-row';
 import { UploadCard } from '@/components/upload-card';
+import { cutoutName, useBulkRemove } from '@/hooks/use-bulk-remove';
 import { useRemove } from '@/hooks/use-remove';
 import { useWindowFiles } from '@/hooks/use-window-files';
 
-const cutoutName = (name: string) => `${name.replace(/\.[^./\\]*$/, '') || 'image'}-cutout.png`;
-
 export function Remover() {
   const { state, start, reset, fail } = useRemove();
-  const acceptsFiles = state.status === 'idle' || state.status === 'error';
-  const onFiles = (files: File[]) => start(files[0]);
+  const bulk = useBulkRemove();
+  const inBulk = bulk.items.length > 0;
+  const acceptsFiles = !inBulk && (state.status === 'idle' || state.status === 'error');
+  const onFiles = (files: File[]) => {
+    if (files.length === 1) return start(files[0]);
+    reset();
+    bulk.start(files);
+  };
   const dragging = useWindowFiles(onFiles, acceptsFiles);
 
   return (
@@ -41,6 +47,17 @@ export function Remover() {
 
       {state.status === 'working' && (
         <ProgressCard previewUrl={state.previewUrl} stage={state.stage} percent={state.percent} onCancel={reset} />
+      )}
+
+      {inBulk && (
+        <BulkView
+          items={bulk.items}
+          skipped={bulk.skipped}
+          loading={bulk.loading}
+          archive={bulk.archive}
+          onRetry={bulk.retry}
+          onReset={bulk.reset}
+        />
       )}
 
       {state.status === 'done' && (

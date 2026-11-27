@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible, expectFitsScreen } from './pages';
+import { expectAccessible, expectFitsScreen, gotoIsolated } from './pages';
 
 test('removes the background of a sample and offers a transparent PNG', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'The model download runs once per suite');
   test.setTimeout(240_000);
-  await page.goto('/');
+  await gotoIsolated(page, '/');
   await page.getByRole('group', { name: 'Samples' }).getByRole('button').first().click();
   const download = page.getByRole('link', { name: 'Download PNG' });
   await expect(download).toBeVisible({ timeout: 220_000 });
@@ -29,7 +29,12 @@ test('removes the background of a sample and offers a transparent PNG', async ({
 });
 
 test('rejects a file that is not an image', async ({ page }) => {
-  await page.goto('/');
+  await gotoIsolated(page, '/');
   await page.getByLabel('Upload image').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
   await expect(page.getByRole('main').getByRole('alert')).toHaveText('Use a PNG, JPEG, WebP, GIF, BMP or AVIF image.');
+});
+
+test('becomes cross-origin isolated after the first load, so the model runs on several threads', async ({ page }) => {
+  await gotoIsolated(page, '/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Remove the backgroundfrom any image');
 });

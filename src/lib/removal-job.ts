@@ -18,8 +18,30 @@ export function fileProblem(file: File) {
   return null;
 }
 
-export function createWorker() {
+export function newWorker() {
   return new Worker(new URL('../workers/remove.worker.ts', import.meta.url), { type: 'module' });
+}
+
+// Each worker holds its own model; a second one nearly halved batch time in tests, a third gained little on CPU.
+export function poolSize() {
+  const cores = navigator.hardwareConcurrency || 2;
+  const gigabytes = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? (cores >= 8 ? 8 : 4);
+  return Math.max(1, Math.min(2, Math.floor(cores / 4), Math.floor(gigabytes / 4)));
+}
+
+// The primary worker serves both flows and stays loaded between them.
+let shared: Worker | null = null;
+
+export function sharedWorker() {
+  shared ??= newWorker();
+  return shared;
+}
+
+export const workerStarted = () => shared !== null;
+
+export function dropWorker() {
+  shared?.terminate();
+  shared = null;
 }
 
 export function runJob(worker: Worker, file: File, onProgress: (progress: Progress) => void): Promise<JobResult> {

@@ -27,6 +27,7 @@ export function UploadCard({ error, onFiles }: Props) {
       <input
         ref={input}
         type="file"
+        multiple
         accept={ACCEPTED_TYPES.join(',')}
         className="sr-only"
         tabIndex={-1}

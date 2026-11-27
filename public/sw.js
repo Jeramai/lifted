@@ -23,18 +23,28 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// GitHub Pages cannot send these headers; without them ONNX Runtime falls back to one thread.
+function isolated(response) {
+  if (!response || response.status === 0) return response;
+  const headers = new Headers(response.headers);
+  headers.set('Cross-Origin-Opener-Policy', 'same-origin');
+  headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 // A cached response keeps its own URL, so rewrap it: workers read their config from the request URL.
-const cached = (request) =>
-  caches.match(request, { ignoreSearch: true }).then((hit) => hit && new Response(hit.body, hit));
+const cached = (request) => caches.match(request, { ignoreSearch: true }).then(isolated);
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request).catch(() => cached(request).then((hit) => hit ?? caches.match(scoped('404.html')))),
+      fetch(request)
+        .then(isolated)
+        .catch(() => cached(request).then((hit) => hit ?? caches.match(scoped('404.html')).then(isolated))),
     );
     return;
   }
-  event.respondWith(cached(request).then((hit) => hit ?? fetch(request)));
+  event.respondWith(cached(request).then((hit) => hit ?? fetch(request).then(isolated)));
 });
