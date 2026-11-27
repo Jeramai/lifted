@@ -6,7 +6,7 @@ import { BASE_PATH } from '@/lib/site';
 const SAMPLES = [
   { file: 'portrait.jpg', alt: 'A smiling man with headphones on a busy street' },
   { file: 'dog.jpg', alt: 'A golden labrador' },
-  { file: 'teapot.jpg', alt: 'A porcelain teapot with a painted pattern' },
+  { file: 'chair.jpg', alt: 'A carved wooden chair with a green seat' },
   { file: 'plant.jpg', alt: 'A plant in a red pot' },
 ];
 

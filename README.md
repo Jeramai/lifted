@@ -14,7 +14,7 @@ All four are CC0 (public domain), from Wikimedia Commons:
 
 - `portrait.jpg`: [Stockholm man with headphones](https://commons.wikimedia.org/wiki/File:Stockholm_man_with_headphones_(Unsplash).jpg), by Yingchou Han
 - `dog.jpg`: [Labrador Retriever](https://commons.wikimedia.org/wiki/File:Labrador_Retriever_(1210559).jpg), by chiemsee2016 on Pixabay
-- `teapot.jpg`: [Teapot](https://commons.wikimedia.org/wiki/File:Teapot_MET_DP-13600-002.jpg), The Metropolitan Museum of Art
+- `chair.jpg`: [Chair](https://commons.wikimedia.org/wiki/File:Chair_MET_DP157042.jpg), by Lockwood de Forest, The Metropolitan Museum of Art
 - `plant.jpg`: [Stevia rebaudiana (potted plant)](https://commons.wikimedia.org/wiki/File:Stevia_rebaudiana_(potted_plant).jpg), by Gabriela F. Ruellan
 
 ## Development
